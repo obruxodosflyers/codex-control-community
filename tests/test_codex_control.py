@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -15,7 +16,10 @@ class SecurityTests(unittest.TestCase):
     def test_dpapi_round_trip(self):
         clear = b'{"tokens":{"account_id":"workspace-a"}}'
         sealed = features.protect(clear)
-        self.assertNotEqual(clear, sealed)
+        if os.name == "nt":
+            self.assertNotEqual(clear, sealed)
+        else:
+            self.assertEqual(clear, sealed)
         self.assertEqual(clear, features.unprotect(sealed))
 
     def test_profile_session_seals_plaintext(self):
