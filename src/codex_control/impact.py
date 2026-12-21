@@ -1,6 +1,8 @@
 """Transparent environmental impact estimates derived from Soif 2026.08 factors."""
 
 FACTORS_VERSION = "Soif 2026.08 (adaptado)"
+USD_BRL = 5.6807
+API_PRICE = {"model": "gpt-5.3-codex", "input": 1.75, "output": 14.00, "date": "2026-12-18"}
 
 
 def sanitize_usage(payload):
@@ -40,4 +42,10 @@ def estimate_impact(tokens):
         offsite_ml = facility_wh * ewif_l_kwh[i]
         energy.append(round(facility_wh, 3))
         water.append(round((onsite_ml + offsite_ml) * lifecycle[i], 3))
-    return {"energy_wh": energy, "water_ml": water, "factors": FACTORS_VERSION}
+    millions = float(tokens) / 1_000_000
+    api_usd = [millions * API_PRICE["input"], millions * (API_PRICE["input"] * 0.8 + API_PRICE["output"] * 0.2), millions * API_PRICE["output"]]
+    return {"energy_wh": energy, "water_ml": water,
+            "api_usd": [round(v, 2) for v in api_usd],
+            "api_brl": [round(v * USD_BRL, 2) for v in api_usd],
+            "api_model": API_PRICE["model"], "exchange_rate": USD_BRL,
+            "factors": FACTORS_VERSION}

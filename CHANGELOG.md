@@ -15,3 +15,6 @@
 - Healthy quota balances use the dashboard cyan; history rows no longer overlap.
 - Environmental impact page with official aggregate token totals per account.
 - Transparent low/central/high energy and water estimates adapted from Soif 2026.08.
+- Replaces decorative account sparklines with readable tokens, energy, water and API-equivalent values.
+- Distinguishes missing token synchronization from a genuine zero-token total.
+- Uses the app logo across account avatars and shows the total API-equivalent value in BRL on the dashboard.

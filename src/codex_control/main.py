@@ -514,8 +514,13 @@ def snapshot():
         p['weekly']=valid.get(10080,-1)
         usage=(p.get('data') or {}).get('usage') or {}
         today=(usage.get('daily') or [])[-1].get('tokens') if usage.get('daily') else None
-        p['impact']={"today":estimate_impact(today),"lifetime":estimate_impact(usage.get('lifetime_tokens')),
-                     "today_tokens":today,"lifetime_tokens":usage.get('lifetime_tokens')} if usage else None
+        lifetime=usage.get('lifetime_tokens')
+        quota_used=any(type(w.get('used')) in (int,float) and w['used']>0 for w in ws)
+        usage_pending=lifetime==0 and quota_used
+        p['impact']={"today":estimate_impact(today),
+                     "lifetime":None if usage_pending else estimate_impact(lifetime),
+                     "today_tokens":today,"lifetime_tokens":None if usage_pending else lifetime,
+                     "usage_pending":usage_pending} if usage else None
         result.append(p)
     active_id=setting("active_profile")
     threshold=int(setting("threshold","5"))

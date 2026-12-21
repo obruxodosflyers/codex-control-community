@@ -121,6 +121,9 @@ class DataTests(unittest.TestCase):
         self.assertEqual(len(estimate["energy_wh"]),3)
         self.assertEqual(estimate["energy_wh"],sorted(estimate["energy_wh"]))
         self.assertEqual(estimate["water_ml"],sorted(estimate["water_ml"]))
+        million=main.estimate_impact(1_000_000)
+        self.assertEqual(million["api_usd"],[1.75,4.2,14.0])
+        self.assertEqual(million["api_model"],"gpt-5.3-codex")
 
 
 if __name__ == "__main__":
