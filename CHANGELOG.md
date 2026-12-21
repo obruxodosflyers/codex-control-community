@@ -20,3 +20,7 @@
 - Uses the app logo across account avatars and shows the total API-equivalent value in BRL on the dashboard.
 - Adds an incremental, privacy-preserving local token fallback when the official aggregate is missing.
 - Labels local totals and API equivalents as partial and never treats prior observed use as zero.
+- Adds official switching between personal and Workspace contexts when both are reported by Codex.
+- Archives account identity and usage summaries when credentials are removed.
+- Makes free, critical and awaiting-confirmation account categories mutually exclusive.
+- Adds sanitized desktop and mobile screenshots for public documentation.
