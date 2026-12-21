@@ -6,7 +6,8 @@
 AppId={{7CF1DD9B-B93D-4CF2-8B79-3EF79ABDC87B}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=Codex Control contributors
+AppPublisher=Bruxo Dev
+AppPublisherURL=https://github.com/obruxodosflyers
 DefaultDirName={localappdata}\Programs\CodexControl
 DefaultGroupName=Codex Control
 PrivilegesRequired=lowest
@@ -17,6 +18,7 @@ SolidCompression=yes
 WizardStyle=modern
 LicenseFile=..\LICENSE
 UninstallDisplayIcon={app}\{#AppExe}
+SetupIconFile=..\src\codex_control\app.ico
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 

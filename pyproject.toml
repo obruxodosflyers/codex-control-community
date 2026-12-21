@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE", "licenses/*.txt"]
-authors = [{name = "Codex Control contributors"}]
+authors = [{name = "Bruxo Dev"}]
 classifiers = ["Operating System :: Microsoft :: Windows", "Programming Language :: Python :: 3"]
 
 [project.scripts]
@@ -21,7 +21,7 @@ package-dir = {"" = "src"}
 include-package-data = true
 
 [tool.setuptools.package-data]
-codex_control = ["*.html", "*.js", "*.css", "*.woff2"]
+codex_control = ["*.html", "*.js", "*.css", "*.woff2", "*.png", "*.ico"]
 
 [project.optional-dependencies]
 dev = ["build>=1.2", "pyinstaller>=6.11", "pytest>=8.3", "ruff>=0.8"]

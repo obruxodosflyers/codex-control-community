@@ -17,7 +17,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import control_features as features
+try:
+    from . import control_features as features
+except ImportError:  # Compatibilidade com a instalação portátil antiga.
+    import control_features as features
 
 BASE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("CODEX_CONTROL_DATA") or (Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CodexControl"))
@@ -36,9 +39,13 @@ STOP = threading.Event()
 PROCESSES = set()
 ALLOWED = {"initialize", "account/read", "account/rateLimits/read",
            "account/login/start", "account/login/cancel", "account/logout",
-           "thread/list", "thread/read", "thread/resume", "thread/turns/list", "turn/start"}
+           "thread/list", "thread/read", "thread/turns/list"}
 CLI = None
 RECOVERY = DATA / "switch.recovery.dpapi"
+CONTINUATIONS = {}
+CONTINUE_PROMPT = ("Continue o trabalho anteriormente solicitado a partir do estado atual. "
+                   "Preserve objetivo, instruções, permissões e orçamento existentes. "
+                   "Não repita trabalho concluído. Se já terminou ou precisar do usuário, informe e pare.")
 
 def codex_command():
     # Prefer the real executable; npm installations may expose a .cmd shim.
@@ -226,7 +233,9 @@ class RPC:
             raise RuntimeError("Login não iniciado.")
         with LOCK:
             PENDING[self.pid] = {"url":auth,"expires":time.time()+600}
-        # User opens official sign-in directly from the panel.
+        # The URL was allow-listed above; open it immediately so reconnect is
+        # never dependent on a card rerender or browser popup permission.
+        webbrowser.open(auth)
         end = time.monotonic()+600
         while time.monotonic() < end and not STOP.is_set():
             with LOCK:
@@ -549,6 +558,43 @@ def find_usage_limited_conversation():
         return None
     return None
 
+def continuation_command(thread_id):
+    if not CLI:
+        raise RuntimeError("Codex CLI não encontrado.")
+    return CLI + ["exec", "resume", thread_id, CONTINUE_PROMPT]
+
+def _watch_continuation(proc, thread_id):
+    code=proc.wait()
+    with LOCK:
+        PROCESSES.discard(proc)
+        CONTINUATIONS.pop(thread_id,None)
+    if code==0:
+        activity("resume_complete",f"Continuação concluída: {thread_id[:16]}")
+        if setting("notifications","true")=="true":
+            features.notify("Codex Control","O Codex concluiu a continuação automática.")
+    else:
+        activity("resume_error",f"Continuação encerrou com código {code}: {thread_id[:16]}")
+
+def continue_conversation_background(thread_id):
+    with LOCK:
+        existing=CONTINUATIONS.get(thread_id)
+        if existing and existing.poll() is None:
+            raise RuntimeError("A conversa já está sendo continuada.")
+    env=dict(os.environ)
+    for key in list(env):
+        if key.upper() in {"JARVIS_OPENAI_KEY","GROQ_API_KEY","CODEX_HOME","OPENAI_API_KEY","CODEX_API_KEY",
+                          "OPENAI_BASE_URL","CHATGPT_BASE_URL","OPENAI_ACCESS_TOKEN","ACCESS_TOKEN","CODEX_AUTH_JSON"}:
+            env.pop(key,None)
+    shared=features.shared_codex_home()
+    env["CODEX_HOME"]=str(shared)
+    proc=subprocess.Popen(continuation_command(thread_id),cwd=shared,env=env,stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    with LOCK:
+        PROCESSES.add(proc)
+        CONTINUATIONS[thread_id]=proc
+    threading.Thread(target=_watch_continuation,args=(proc,thread_id),daemon=True).start()
+    activity("resume_started",f"Continuação automática iniciada: {thread_id[:16]}")
+
 def resume_conversation(thread_id, send_continue=False):
     if not re_full_thread(thread_id):raise ValueError("Conversa inválida.")
     with shared_rpc() as rpc:
@@ -556,15 +602,11 @@ def resume_conversation(thread_id, send_continue=False):
         thread=read.get("thread") if isinstance(read,dict) else None
         if not isinstance(thread,dict) or thread.get("id")!=thread_id:raise RuntimeError("O Codex não confirmou a conversa.")
         source=str(thread.get("source") or "unknown")
-        if source in ("cli","exec","appServer"):
-            resumed=rpc.call("thread/resume",{"threadId":thread_id,"excludeTurns":bool(send_continue)})
-            if send_continue:
-                status=(resumed.get("thread") or {}).get("status") or {}
-                if status.get("type")!="idle":raise RuntimeError("A conversa não está ociosa; continuação cancelada.")
-                rpc.call("turn/start",{"threadId":thread_id,"clientUserMessageId":str(uuid.uuid4()),"input":[{"type":"text","text":"Continue o trabalho anteriormente solicitado a partir do estado atual. Preserve objetivo, instruções, permissões e orçamento existentes. Não repita trabalho concluído. Se já terminou ou precisar do usuário, informe e pare."}]})
-        features.open_conversation(thread_id)
+    if send_continue:
+        continue_conversation_background(thread_id)
+    features.open_conversation(thread_id)
     activity("resume",f"Conversa retomada: {thread_id[:16]}")
-    return {"source":source,"continued":bool(send_continue and source in ("cli","exec","appServer"))}
+    return {"source":source,"continued":bool(send_continue)}
 
 def re_full_thread(value):
     import re
@@ -622,7 +664,8 @@ class Handler(BaseHTTPRequestHandler):
                "/premium.css":("premium.css","text/css"),"/premium-fixes.css":("premium-fixes.css","text/css"),
                "/font.css":("font.css","text/css"),"/spotlight.css":("spotlight.css","text/css"),
                "/premium-motion.css":("premium-motion.css","text/css"),"/premium-motion.js":("premium-motion.js","text/javascript"),
-               "/inter-latin.woff2":("inter-latin.woff2","font/woff2")}
+               "/inter-latin.woff2":("inter-latin.woff2","font/woff2"),
+               "/app-logo.png":("app-logo.png","image/png")}
         if path in files:
             name,mime=files[path]
             return self.send_data(200,(BASE/name).read_bytes(),mime+"; charset=utf-8")
@@ -738,8 +781,11 @@ def main():
     threading.Thread(target=automation_loop,daemon=True).start()
     url=f"http://127.0.0.1:{PORT}/#{TOKEN}"
     if os.name=="nt":
-        from . import launcher
-        threading.Thread(target=launcher.listen,args=(url,server,STOP),daemon=True).start()
+        try:
+            from . import launcher as local_launcher
+        except ImportError:
+            import iniciar as local_launcher
+        threading.Thread(target=local_launcher.listen,args=(url,server,STOP),daemon=True).start()
     print("CODEX CONTROL | Painel local iniciado. Mantenha esta janela aberta.",flush=True)
     if not CLI: print("Codex CLI não encontrado; consulte LEIA-ME.txt.",flush=True)
     if "--no-browser" not in sys.argv: webbrowser.open(url)

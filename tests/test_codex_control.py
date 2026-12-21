@@ -88,6 +88,13 @@ class DataTests(unittest.TestCase):
         self.assertTrue(main.re_full_thread("019abc_test-1"))
         self.assertFalse(main.re_full_thread("../../auth.json"))
 
+    def test_continuation_uses_official_cli_without_bypass(self):
+        with patch.object(main, "CLI", ["codex"]):
+            command = main.continuation_command("019abc_test-1")
+        self.assertEqual(command[:4], ["codex", "exec", "resume", "019abc_test-1"])
+        self.assertNotIn("--dangerously-bypass-approvals-and-sandbox", command)
+        self.assertIn("Continue o trabalho", command[-1])
+
 
 if __name__ == "__main__":
     unittest.main()

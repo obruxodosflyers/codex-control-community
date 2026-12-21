@@ -8,3 +8,6 @@
 - Manual and reserve-aware automatic profile switching with rollback.
 - Automatic Plus and Workspace detection from official account metadata.
 - Windows portable executable and per-user installer.
+- Original brain identity, Windows icon and Bruxo Dev authorship.
+- Reliable reconnect flow that opens the allow-listed official login directly.
+- Automatic task continuation through the authorized `codex exec resume` command.

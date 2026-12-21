@@ -7,7 +7,7 @@ const date=t=>t?new Date(t*1000).toLocaleString('pt-BR',{dateStyle:'short',timeS
 const shortTime=t=>t?new Date(t*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—';
 const plan=a=>{const value=String(a.identity_plan||a.scope||'').toLowerCase();if(/plus|pro|personal|free/.test(value))return'Plus';if(/team|business|enterprise|workspace|edu/.test(value))return'Workspace';return'Verificando plano'};
 const initials=n=>String(n||'C').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
-const quotaTone=value=>value==null?'neutral':value===0?'exhausted':value<=20?'red':value<=39?'orange':value<=59?'yellow':value<=79?'green':'cyan';
+const quotaTone=value=>value==null?'neutral':value===0?'exhausted':value<=20?'red':value<=39?'orange':value<=59?'yellow':'cyan';
 function win(a,minutes){return(a.data?.buckets||[]).flatMap(b=>b.windows||[]).find(w=>w.minutes===minutes)}
 function remaining(a,minutes){const w=win(a,minutes);return typeof w?.used==='number'?Math.max(0,100-w.used):null}
 function countdown(reset){if(!reset)return'Renovação não informada';let s=Math.max(0,Math.floor(reset-Date.now()/1000));if(!s)return'Renovando agora';const d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);const m=Math.floor(s%3600/60);const sec=s%60;return[d?`${d}d`:null,`${String(h).padStart(2,'0')}h`,`${String(m).padStart(2,'0')}m`,`${String(sec).padStart(2,'0')}s`].filter(Boolean).join(' ')}

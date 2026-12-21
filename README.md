@@ -1,5 +1,7 @@
 # Codex Control Community
 
+Desenvolvido por **[Bruxo Dev](https://github.com/obruxodosflyers)**.
+
 Painel local para Windows que acompanha cotas reais do Codex, mantém perfis autorizados
 separados e permite alternar a conta usada pelo Codex Desktop.
 
