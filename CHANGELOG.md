@@ -11,3 +11,5 @@
 - Original brain identity, Windows icon and Bruxo Dev authorship.
 - Reliable reconnect flow that opens the allow-listed official login directly.
 - Automatic task continuation through the authorized `codex exec resume` command.
+- Account ordering considers both quota windows and the configured reserve.
+- Healthy quota balances use the dashboard cyan; history rows no longer overlap.

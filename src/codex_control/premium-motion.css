@@ -1,6 +1,7 @@
 html[data-effects="off"] *,html[data-effects="off"] *::before,html[data-effects="off"] *::after{animation:none!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 :root{--quota-orange:#f28b4b}
 html .quota-green{--quota-color:var(--cyan)}
+.sample-list .sample-row{grid-template-columns:38px minmax(0,1fr) auto;align-items:center;column-gap:12px}.sample-row>div{min-width:0}.sample-row>time{justify-self:end}
 .account-grid>.account-card.is-active{order:-1}
 .account-card:has(.kebab[open]){z-index:30;transform:none!important}.account-card:has(.kebab[open])::after{opacity:0!important}.account-card:has(.kebab[open]) .kebab{z-index:40}.account-card:has(.kebab[open]) .kebab-menu{z-index:50;background:#14181eff;box-shadow:0 20px 55px #000c;pointer-events:auto}
 .login-action{width:100%;margin-top:14px;text-decoration:none;border-color:#42d3ff66;color:#dff8ff;background:#14313d}

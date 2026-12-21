@@ -79,6 +79,22 @@ class DataTests(unittest.TestCase):
         self.assertFalse(main.auto_target_ready({"last":950,"effective":1},5,now))
         self.assertFalse(main.auto_target_ready({"last":800,"effective":80},5,now))
 
+    def test_sort_uses_weekly_quota_below_reserve(self):
+        accounts = [
+            {"id":"contact","effective":4,"weekly":69,"confirmed":True},
+            {"id":"bruxo","effective":0,"weekly":83,"confirmed":True},
+        ]
+        accounts.sort(key=lambda a:main.account_sort_key(a,"other",5),reverse=True)
+        self.assertEqual([a["id"] for a in accounts],["bruxo","contact"])
+
+    def test_sort_keeps_active_account_first(self):
+        accounts = [
+            {"id":"available","effective":90,"weekly":90,"confirmed":True},
+            {"id":"active","effective":0,"weekly":10,"confirmed":True},
+        ]
+        accounts.sort(key=lambda a:main.account_sort_key(a,"active",5),reverse=True)
+        self.assertEqual(accounts[0]["id"],"active")
+
     def test_quota_normalization_rejects_invented_values(self):
         result = main.normalize({"rateLimits":{"limitId":"codex","primary":{"usedPercent":35,"windowDurationMins":300,"resetsAt":123},"secondary":{"usedPercent":110,"windowDurationMins":10080}}})
         self.assertEqual(result[0]["windows"][0]["used"], 35)

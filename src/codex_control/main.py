@@ -461,6 +461,16 @@ def sample_confirmed(last, status, windows, now=None):
     fresh=bool(last and now-last<=90 and all(not w.get("reset") or w["reset"]>now for w in windows))
     return fresh and status not in ("Erro", "Faça login", "Desconectada")
 
+def account_sort_key(account, active_id, threshold):
+    effective=account.get("effective")
+    weekly=account.get("weekly")
+    effective=effective if isinstance(effective,(int,float)) else -1
+    weekly=weekly if isinstance(weekly,(int,float)) else -1
+    confirmed=bool(account.get("confirmed"))
+    usable=confirmed and effective>threshold
+    return (account.get("id")==active_id,usable,weekly if not usable else effective,
+            effective if not usable else weekly,confirmed)
+
 def snapshot():
     result=[]
     for p in profiles():
@@ -487,9 +497,11 @@ def snapshot():
         p['effective']=min(valid[300],valid[10080]) if 300 in valid and 10080 in valid else (0 if 0 in valid.values() else None)
         p['weekly']=valid.get(10080,-1)
         result.append(p)
-    result.sort(key=lambda p:(p['effective'] is not None,p['effective'] if p['effective'] is not None else -1,p['weekly'],p['confirmed']),reverse=True)
+    active_id=setting("active_profile")
+    threshold=int(setting("threshold","5"))
+    result.sort(key=lambda p:account_sort_key(p,active_id,threshold),reverse=True)
     return {"accounts":result,"cli":bool(CLI),"interval":INTERVAL,"now":time.time(),
-            "settings":{"active_profile":setting("active_profile"),
+            "settings":{"active_profile":active_id,
                         "auto_switch":setting("auto_switch","false")=="true",
                         "auto_resume":setting("auto_resume","true")=="true",
                         "notifications":setting("notifications","true")=="true",
