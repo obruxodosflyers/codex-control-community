@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.1.0-beta.1 — unreleased
+
+- Initial sanitized community beta.
+- Local quota dashboard for five-hour and weekly windows.
+- Authorized profile separation with Windows DPAPI.
+- Manual and reserve-aware automatic profile switching with rollback.
+- Automatic Plus and Workspace detection from official account metadata.
+- Windows portable executable and per-user installer.

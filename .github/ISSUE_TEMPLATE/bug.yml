@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a reproducible problem without private account data.
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Never attach credentials, OAuth URLs, databases or raw profile folders.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Windows and Codex versions
+    validations:
+      required: true

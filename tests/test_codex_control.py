@@ -1,0 +1,93 @@
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+APP = Path(__file__).parents[1] / "src"
+sys.path.insert(0, str(APP))
+from codex_control import control_features as features
+from codex_control import main
+
+
+class SecurityTests(unittest.TestCase):
+    def test_dpapi_round_trip(self):
+        clear = b'{"tokens":{"account_id":"workspace-a"}}'
+        sealed = features.protect(clear)
+        self.assertNotEqual(clear, sealed)
+        self.assertEqual(clear, features.unprotect(sealed))
+
+    def test_profile_session_seals_plaintext(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            payload = b'{"tokens":{"account_id":"workspace-a"}}'
+            (home / "auth.json").write_bytes(payload)
+            with features.ProfileAuthSession(home):
+                self.assertEqual(payload, (home / "auth.json").read_bytes())
+            self.assertFalse((home / "auth.json").exists())
+            self.assertEqual(payload, features.unprotect((home / "auth.dpapi").read_bytes()))
+
+    def test_switch_and_rollback_material(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            profile, shared = root / "profile", root / "shared"
+            profile.mkdir(); shared.mkdir()
+            old = b'{"tokens":{"account_id":"old"}}'
+            new = b'{"tokens":{"account_id":"new"}}'
+            (profile / "auth.json").write_bytes(new)
+            features.seal_profile(profile)
+            (shared / "auth.json").write_bytes(old)
+            recovery = root / "recovery.dpapi"
+            with patch.object(features, "shared_codex_home", return_value=shared), patch.object(features, "desktop_running", return_value=False):
+                result = features.switch_profile(profile, recovery)
+            self.assertFalse(result["desktop_restarted"])
+            self.assertEqual(new, (shared / "auth.json").read_bytes())
+            self.assertFalse(recovery.exists())
+
+    def test_desktop_stop_escalates_after_grace_period(self):
+        paths = [[(123, r"C:\Program Files\WindowsApps\OpenAI.Codex_x\app\ChatGPT.exe")],
+                 [(123, r"C:\Program Files\WindowsApps\OpenAI.Codex_x\app\ChatGPT.exe")], []]
+        with patch.object(features, "_process_paths", side_effect=paths), \
+             patch.object(features.time, "monotonic", side_effect=[0, 0, 0, 0, 5, 5]), \
+             patch.object(features.time, "sleep"), \
+             patch.object(features.subprocess, "run") as run:
+            features.stop_desktop()
+        first = run.call_args_list[0].args[0]
+        second = run.call_args_list[1].args[0]
+        self.assertNotIn("/F", first)
+        self.assertIn("/F", second)
+
+
+class DataTests(unittest.TestCase):
+    def test_recent_official_sample_stays_confirmed_during_transient_states(self):
+        windows=[{"reset":1200}]
+        self.assertTrue(main.sample_confirmed(950,"Aguardando consulta",windows,1000))
+        self.assertTrue(main.sample_confirmed(950,"Última leitura preservada",windows,1000))
+        self.assertFalse(main.sample_confirmed(950,"Erro",windows,1000))
+        self.assertFalse(main.sample_confirmed(800,"Atualizada",windows,1000))
+
+    def test_scope_is_detected_from_official_plan(self):
+        self.assertEqual(main.scope_from_plan("plus"), "personal")
+        self.assertEqual(main.scope_from_plan("team"), "workspace")
+        self.assertEqual(main.scope_from_plan("business"), "workspace")
+        self.assertEqual(main.scope_from_plan("Não informado"), "pending")
+
+    def test_auto_target_respects_five_percent_reserve(self):
+        now=1000
+        self.assertTrue(main.auto_target_ready({"last":950,"effective":6},5,now))
+        self.assertFalse(main.auto_target_ready({"last":950,"effective":5},5,now))
+        self.assertFalse(main.auto_target_ready({"last":950,"effective":1},5,now))
+        self.assertFalse(main.auto_target_ready({"last":800,"effective":80},5,now))
+
+    def test_quota_normalization_rejects_invented_values(self):
+        result = main.normalize({"rateLimits":{"limitId":"codex","primary":{"usedPercent":35,"windowDurationMins":300,"resetsAt":123},"secondary":{"usedPercent":110,"windowDurationMins":10080}}})
+        self.assertEqual(result[0]["windows"][0]["used"], 35)
+        self.assertIsNone(result[0]["windows"][1]["used"])
+
+    def test_thread_id_validation(self):
+        self.assertTrue(main.re_full_thread("019abc_test-1"))
+        self.assertFalse(main.re_full_thread("../../auth.json"))
+
+
+if __name__ == "__main__":
+    unittest.main()

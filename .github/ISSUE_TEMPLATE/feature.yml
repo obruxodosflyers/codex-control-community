@@ -1,0 +1,11 @@
+name: Feature request
+description: Suggest a safe improvement.
+title: "[Feature] "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and proposed outcome
+    validations:
+      required: true

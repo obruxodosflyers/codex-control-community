@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="graphite" data-density="comfortable">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090b0e">
+  <title>Codex Control</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/font.css">
+  <link rel="stylesheet" href="/premium.css">
+  <link rel="stylesheet" href="/premium-fixes.css">
+  <link rel="stylesheet" href="/spotlight.css?v=20261220-4">
+  <link rel="stylesheet" href="/premium-motion.css?v=20261220-7">
+</head>
+<body>
+  <svg class="icon-sprite" aria-hidden="true">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 16 4-5 4 3 5-8"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.09A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3v-4h.09A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.09A1.7 1.7 0 0 0 15.4 4a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.1.38.3.72.6 1 .3.28.7.42 1.1.4h.09v4h-.09a1.7 1.7 0 0 0-1.7.6z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0 2 5.5"/><path d="M20 4v7h-7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  </svg>
+  <aside class="sidebar" aria-label="Navegação principal">
+    <div class="brand"><span class="brand-mark">C</span><span class="brand-name">Codex Control</span></div>
+    <nav class="nav-list">
+      <button class="nav-item is-active" data-view="dashboard"><svg><use href="#i-grid"/></svg><span>Dashboard</span></button>
+      <button class="nav-item" data-view="accounts"><svg><use href="#i-users"/></svg><span>Contas</span><b id="nav-account-count">0</b></button>
+      <button class="nav-item" data-view="analytics"><svg><use href="#i-chart"/></svg><span>Analytics</span></button>
+      <button class="nav-item" data-view="history"><svg><use href="#i-clock"/></svg><span>Histórico</span></button>
+      <button class="nav-item" data-view="settings"><svg><use href="#i-settings"/></svg><span>Configurações</span></button>
+    </nav>
+    <div class="sidebar-foot"><span class="pulse-dot"></span><span>Monitor local</span><small>Codex CLI</small></div>
+  </aside>
+  <div class="app-shell">
+    <header class="topbar">
+      <div><p class="eyebrow" id="view-kicker">Visão geral</p><h1 id="view-title">Dashboard</h1></div>
+      <div class="top-actions"><span class="sync-state" id="sync-state"><span class="pulse-dot"></span>Sincronizando</span><button class="icon-button notification-button" id="notification-button" data-tooltip="Central de notificações" aria-label="Abrir central de notificações"><svg><use href="#i-clock"/></svg><b id="notification-count"></b></button><button class="icon-button" id="refresh" data-tooltip="Atualizar todas as contas" aria-label="Atualizar todas as contas"><svg><use href="#i-refresh"/></svg></button><button class="button button-primary" id="add"><svg><use href="#i-plus"/></svg>Adicionar conta</button></div>
+    </header>
+    <aside class="notification-center" id="notification-center" aria-label="Central de notificações"><div class="notification-head"><div><p class="eyebrow">Atividade real</p><h2>Notificações</h2></div><button class="icon-button" id="notification-close" aria-label="Fechar notificações">×</button></div><div id="notification-list"></div></aside>
+    <main id="main-content">
+      <div id="notice" class="notice" role="status" aria-live="polite"></div>
+      <section class="view is-active" data-page="dashboard">
+        <div id="summary" class="metrics skeleton-grid"></div><div id="active-account"></div>
+        <div class="section-head"><div><p class="eyebrow">Contas</p><h2>Disponibilidade atual</h2></div><button class="text-button" data-open-view="accounts">Ver todas <svg><use href="#i-chevron"/></svg></button></div>
+        <div id="dashboard-accounts" class="account-grid"></div>
+      </section>
+      <section class="view" data-page="accounts">
+        <div class="section-head sticky-head"><div><p class="eyebrow">Gerenciamento</p><h2>Contas cadastradas</h2><p>Saldo real e saúde de cada autenticação.</p></div><div class="segmented" aria-label="Visualização"><button class="is-active" data-layout="grid" data-tooltip="Grade" aria-label="Visualização em grade"><svg><use href="#i-grid"/></svg></button><button data-layout="list" data-tooltip="Lista" aria-label="Visualização em lista"><svg><use href="#i-list"/></svg></button></div></div>
+        <div id="accounts" class="account-grid"></div>
+      </section>
+      <section class="view" data-page="analytics">
+        <div class="section-head"><div><p class="eyebrow">Dados reais</p><h2>Consumo e renovação</h2><p>Cada linha usa apenas amostras registradas pelo Codex CLI.</p></div><select id="analytics-account" aria-label="Conta para análise"></select></div>
+        <div id="analytics-content" class="analytics-grid"></div>
+      </section>
+      <section class="view" data-page="history">
+        <div class="section-head"><div><p class="eyebrow">Registro local</p><h2>Histórico de atividade</h2><p>Trocas, configurações e leituras preservadas no banco local.</p></div></div>
+        <div class="history-layout"><div class="panel"><div class="panel-head"><h3>Atividade do sistema</h3></div><div id="activity" class="timeline"></div></div><div class="panel"><div class="panel-head"><h3>Amostras recentes</h3></div><div id="sample-history" class="sample-list"></div></div></div>
+      </section>
+      <section class="view" data-page="settings">
+        <div class="section-head"><div><p class="eyebrow">Preferências</p><h2>Configurações</h2><p>Automação, aparência e densidade do painel.</p></div></div>
+        <div class="settings-grid">
+          <article class="panel settings-card"><div class="panel-head"><div class="setting-icon"><svg><use href="#i-refresh"/></svg></div><div><h3>Troca e continuidade</h3><p>Automação baseada somente em cotas confirmadas.</p></div></div><label class="switch-row"><span><b>Troca automática</b><small>Seleciona outra conta quando a ativa atinge a reserva.</small></span><input id="auto-switch" type="checkbox"><i></i></label><label class="switch-row"><span><b>Retomar trabalho</b><small>Reabre conversas compatíveis após a troca.</small></span><input id="auto-resume" type="checkbox"><i></i></label><label class="switch-row"><span><b>Notificações do Windows</b><small>Avisa quando uma troca for concluída.</small></span><input id="notifications" type="checkbox"><i></i></label><label class="field-row"><span><b>Reserva mínima</b><small>Percentual mínimo para escolher uma conta.</small></span><div><input id="threshold" type="number" min="1" max="25" value="5"><em>%</em></div></label><button class="button button-primary" id="save-settings">Salvar configurações</button></article>
+          <article class="panel settings-card"><div class="panel-head"><div class="setting-icon"><svg><use href="#i-grid"/></svg></div><div><h3>Aparência</h3><p>Preferências salvas somente neste navegador.</p></div></div><label class="switch-row"><span><b>Efeitos visuais</b><small>Spotlight, magnetismo, pulsos e transições.</small></span><input id="visual-effects" type="checkbox" checked><i></i></label><label class="choice-row"><span>Tema</span><select id="theme-select"><option value="graphite">Grafite</option><option value="midnight">Meia-noite</option><option value="black">Preto</option></select></label><label class="choice-row"><span>Densidade</span><select id="density-select"><option value="comfortable">Confortável</option><option value="compact">Compacta</option></select></label><label class="choice-row"><span>Visualização de contas</span><select id="layout-select"><option value="grid">Grade</option><option value="list">Lista</option></select></label></article>
+          <article class="panel sessions-card"><div class="panel-head"><div class="setting-icon"><svg><use href="#i-clock"/></svg></div><div><h3>Conversas locais</h3><p>A retomada usa os canais oficiais disponíveis.</p></div></div><button class="button" id="load-conversations">Carregar conversas</button><div id="conversations" class="conversation-list"></div></article>
+        </div>
+      </section>
+    </main>
+    <footer>Dados do Codex CLI · cofres protegidos pelo Windows · sem telemetria externa</footer>
+  </div>
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+  <script src="/premium.js?v=20261220-auto-plan"></script>
+  <script src="/premium-motion.js"></script>
+</body>
+</html>

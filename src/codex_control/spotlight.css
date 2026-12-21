@@ -1,0 +1,47 @@
+@media (hover:hover) and (pointer:fine){
+  .account-card{
+    --spot-x:50%;
+    --spot-y:50%;
+    isolation:isolate;
+    transform:translate3d(0,0,0);
+    will-change:transform;
+    transition:transform 250ms cubic-bezier(.2,.8,.2,1),border-color 250ms ease,box-shadow 250ms ease;
+  }
+  .account-card::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:0;
+    border-radius:inherit;
+    pointer-events:none;
+    opacity:0;
+    background:radial-gradient(280px circle at var(--spot-x) var(--spot-y),rgba(66,211,255,.105),rgba(66,211,255,.035) 34%,transparent 68%);
+    transition:opacity 250ms ease;
+  }
+  .account-card>*{position:relative;z-index:1}
+  .account-card:not(.is-active):hover{
+    transform:translate3d(0,0,0);
+    border-color:var(--line-soft);
+    box-shadow:none;
+  }
+  .account-card:not(.is-active):hover::after{opacity:0}
+  .account-card.is-active{
+    border-color:rgba(82,215,255,.42);
+    box-shadow:0 14px 34px rgba(0,0,0,.2),0 0 0 1px rgba(66,211,255,.045) inset,0 0 22px rgba(66,211,255,.04);
+  }
+  .account-card.is-active:hover{
+    transform:translate3d(0,-3px,0);
+    border-color:rgba(82,215,255,.68);
+    box-shadow:0 18px 38px rgba(0,0,0,.3),0 0 0 1px rgba(66,211,255,.09) inset,0 0 30px rgba(66,211,255,.09);
+  }
+  .account-card.is-active:hover::after{opacity:1}
+  .account-card.is-active.is-spotlight-hover{
+    animation:none!important;
+    transform:translate3d(0,-3px,0);
+    border-color:rgba(82,215,255,.68);
+    box-shadow:0 18px 38px rgba(0,0,0,.3),0 0 0 1px rgba(66,211,255,.09) inset,0 0 30px rgba(66,211,255,.09);
+  }
+  .account-card.is-active.is-spotlight-hover::after{opacity:1}
+  .account-grid{overflow:visible}
+}
+@media (prefers-reduced-motion:reduce){.account-card{will-change:auto!important}.account-card.is-active:hover{transform:none!important}}
