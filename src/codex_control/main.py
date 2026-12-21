@@ -830,16 +830,6 @@ def cleanup():
             try: p.terminate()
             except Exception: pass
 
-def reconcile_active_profile():
-    current=features.shared_account_id()
-    if not current:return
-    for profile in profiles():
-        if features.profile_account_id(home(profile["id"]))==current:
-            if setting("active_profile")!=profile["id"]:
-                set_setting("active_profile",profile["id"])
-                activity("active_sync",f"Conta ativa sincronizada: {display_name(profile,None)}")
-            return
-
 def main():
     global CLI
     if sys.stdout is None or sys.stderr is None:
@@ -851,7 +841,6 @@ def main():
     for profile in profiles():
         try:features.seal_profile(home(profile["id"]))
         except Exception as exc:activity("security",f"Proteção pendente em {profile['id'][:8]}: {exc}")
-    reconcile_active_profile()
     server=ThreadingHTTPServer(("127.0.0.1",PORT),Handler)
     atexit.register(cleanup)
     # A single refresh worker avoids concurrent App Servers competing for the
