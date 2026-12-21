@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 import unittest
@@ -124,6 +125,19 @@ class DataTests(unittest.TestCase):
         million=main.estimate_impact(1_000_000)
         self.assertEqual(million["api_usd"],[1.75,4.2,14.0])
         self.assertEqual(million["api_model"],"gpt-5.3-codex")
+
+    def test_local_usage_reads_only_account_and_latest_thread_total(self):
+        from codex_control.local_usage import account_key, read_session
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"session.jsonl"
+            rows=[
+                {"type":"session_meta","payload":{"creator_account_id":"account-1","cwd":"ignored"}},
+                {"type":"response_item","payload":{"content":"must never be inspected"}},
+                {"type":"token_usage_record","payload":{"thread_token_usage":{"total_tokens":100}}},
+                {"type":"token_usage_record","payload":{"thread_token_usage":{"total_tokens":250}}},
+            ]
+            path.write_text("\n".join(json.dumps(row) for row in rows),encoding="utf-8")
+            self.assertEqual(read_session(path),{"account":account_key("account-1"),"tokens":250})
 
 
 if __name__ == "__main__":

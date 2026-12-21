@@ -18,3 +18,5 @@
 - Replaces decorative account sparklines with readable tokens, energy, water and API-equivalent values.
 - Distinguishes missing token synchronization from a genuine zero-token total.
 - Uses the app logo across account avatars and shows the total API-equivalent value in BRL on the dashboard.
+- Adds an incremental, privacy-preserving local token fallback when the official aggregate is missing.
+- Labels local totals and API equivalents as partial and never treats prior observed use as zero.

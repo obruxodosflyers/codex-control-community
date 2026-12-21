@@ -20,9 +20,13 @@ from urllib.parse import urlparse
 try:
     from . import control_features as features
     from .impact import estimate_impact, sanitize_usage
+    from .local_usage import account_key
+    from .local_usage import scan as scan_local_usage
 except ImportError:  # Compatibilidade com a instalação portátil antiga.
     import control_features as features
     from impact import estimate_impact, sanitize_usage
+    from local_usage import account_key
+    from local_usage import scan as scan_local_usage
 
 BASE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("CODEX_CONTROL_DATA") or (Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CodexControl"))
@@ -46,6 +50,7 @@ CLI = None
 RECOVERY = DATA / "switch.recovery.dpapi"
 CONTINUATIONS = {}
 USAGE_CACHE = {}
+LOCAL_ACCOUNT_KEYS = {}
 CONTINUE_PROMPT = ("Continue o trabalho anteriormente solicitado a partir do estado atual. "
                    "Preserve objetivo, instruções, permissões e orçamento existentes. "
                    "Não repita trabalho concluído. Se já terminou ou precisar do usuário, informe e pare.")
@@ -338,6 +343,19 @@ def account_usage(pid, rpc):
     except Exception:
         return cached[1] if cached else None
 
+def local_tokens(pid):
+    try:
+        key=LOCAL_ACCOUNT_KEYS.get(pid)
+        if not key:
+            auth=json.loads(features.profile_auth(home(pid)))
+            key=account_key((auth.get("tokens") or {}).get("account_id"))
+            if key:LOCAL_ACCOUNT_KEYS[pid]=key
+        if not key:return None
+        root=Path(os.environ.get("CODEX_CONTROL_SESSIONS") or (Path.home()/".codex"/"sessions"))
+        return scan_local_usage(root,DATA/"local-usage-cache.json").get(key)
+    except Exception:
+        return None
+
 def collect(pid, rpc):
     account_result=rpc.call("account/read",{"refreshToken":False})
     a = account_result.get("account")
@@ -515,12 +533,15 @@ def snapshot():
         usage=(p.get('data') or {}).get('usage') or {}
         today=(usage.get('daily') or [])[-1].get('tokens') if usage.get('daily') else None
         lifetime=usage.get('lifetime_tokens')
-        quota_used=any(type(w.get('used')) in (int,float) and w['used']>0 for w in ws)
+        historical_windows=[w for h in p.get('history',[]) for b in h.get('data',{}).get('buckets',[]) for w in b.get('windows',[])]
+        quota_used=any(type(w.get('used')) in (int,float) and w['used']>0 for w in ws+historical_windows)
         usage_pending=lifetime==0 and quota_used
+        local=local_tokens(pid) if usage_pending else None
         p['impact']={"today":estimate_impact(today),
-                     "lifetime":None if usage_pending else estimate_impact(lifetime),
-                     "today_tokens":today,"lifetime_tokens":None if usage_pending else lifetime,
-                     "usage_pending":usage_pending} if usage else None
+                     "lifetime":estimate_impact(local if local else lifetime),
+                     "today_tokens":today,"lifetime_tokens":local if local else (None if usage_pending else lifetime),
+                     "usage_pending":usage_pending and not local,"source":'local' if local else 'official',
+                     "partial":bool(local)} if usage else None
         result.append(p)
     active_id=setting("active_profile")
     threshold=int(setting("threshold","5"))
