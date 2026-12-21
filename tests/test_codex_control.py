@@ -9,8 +9,7 @@ from unittest.mock import patch
 APP = Path(__file__).parents[1] / "src"
 sys.path.insert(0, str(APP))
 from codex_control import control_features as features
-from codex_control import launcher
-from codex_control import main
+from codex_control import launcher, main
 
 
 class SecurityTests(unittest.TestCase):
