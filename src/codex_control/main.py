@@ -157,7 +157,13 @@ class RPC:
         self.proc = None
         self.auth_session = None
     def __enter__(self):
-        if not CLI:
+        global CLI
+        # The Microsoft Store can replace codex.exe in a versioned directory
+        # while Codex Control is still running. Resolve it for every App Server
+        # launch instead of keeping a path that may disappear after an update.
+        command = codex_command()
+        CLI = command
+        if not command:
             raise RuntimeError("Codex CLI não encontrado no PATH. Consulte o guia de instalação.")
         p = self.home_path or home(self.pid)
         self.auth_session = features.ProfileAuthSession(p) if self.pid else nullcontext()
@@ -169,7 +175,7 @@ class RPC:
                 env.pop(k, None)
         env["CODEX_HOME"] = str(p)
         # Keep each monitored account isolated in its own CODEX_HOME/auth.json.
-        self.proc = subprocess.Popen(CLI + ["app-server", "--listen", "stdio://", "-c", 'cli_auth_credentials_store="file"'],
+        self.proc = subprocess.Popen(command + ["app-server", "--listen", "stdio://", "-c", 'cli_auth_credentials_store="file"'],
             cwd=p, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", bufsize=1,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
