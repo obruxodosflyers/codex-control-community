@@ -7,25 +7,45 @@ import sys
 import time
 import webbrowser
 from pathlib import Path
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
 APP = "CodexControl"
 STOP_FILE = ROOT / "dados" / "stop.request"
 SESSION_URL = ROOT / "dados" / "session.url"
 
+def port():
+    return int(os.environ.get("CODEX_CONTROL_PORT", "8766"))
+
+def session_is_live(url):
+    try:
+        parsed = urlparse(url)
+        if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1"
+                or parsed.port != port() or parsed.path not in ("", "/") or not parsed.fragment):
+            return False
+        request = Request(
+            f"http://127.0.0.1:{port()}/api/state",
+            headers={"X-Control-Key": parsed.fragment},
+        )
+        with urlopen(request, timeout=.75) as response:
+            return response.status == 200
+    except (OSError, ValueError):
+        return False
+
 def open_panel():
     try:
         url = SESSION_URL.read_text(encoding="utf-8").strip()
     except OSError:
         return False
-    if not url.startswith("http://127.0.0.1:8766/#"):
+    if not session_is_live(url):
         return False
     webbrowser.open(url)
     return True
 
 def server_alive():
     try:
-        with socket.create_connection(("127.0.0.1", 8766), timeout=.35):
+        with socket.create_connection(("127.0.0.1", port()), timeout=.35):
             return True
     except OSError:
         return False
@@ -83,7 +103,7 @@ def main():
         return
     if server_alive():
         if not open_panel():
-            event("open")
+            raise SystemExit("A porta do Codex Control está ocupada por outra instância ou sessão inválida. Encerre a instância antiga e tente novamente.")
         return
     (ROOT / "dados").mkdir(exist_ok=True)
     STOP_FILE.unlink(missing_ok=True)
@@ -95,8 +115,7 @@ def main():
                 if open_panel():
                     return
                 time.sleep(.1)
-            event("open")
-            return
+            raise SystemExit("O painel iniciou, mas não publicou uma sessão válida.")
         if process.poll() is not None:
             break
         time.sleep(.15)
