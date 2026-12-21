@@ -9,6 +9,7 @@ __pycache__/
 build/
 dist/
 *.spec
+work/
 dados/
 auth.json
 auth.dpapi
