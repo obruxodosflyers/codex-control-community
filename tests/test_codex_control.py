@@ -9,6 +9,7 @@ from unittest.mock import patch
 APP = Path(__file__).parents[1] / "src"
 sys.path.insert(0, str(APP))
 from codex_control import control_features as features
+from codex_control import launcher
 from codex_control import main
 
 
@@ -21,6 +22,22 @@ class SecurityTests(unittest.TestCase):
         else:
             self.assertEqual(clear, sealed)
         self.assertEqual(clear, features.unprotect(sealed))
+
+    def test_session_validation_rejects_stale_urls(self):
+        class Response:
+            status = 200
+            def __enter__(self):
+                return self
+            def __exit__(self, *_):
+                return None
+
+        with patch.object(launcher, "port", return_value=8766), \
+             patch.object(launcher, "urlopen", return_value=Response()) as open_url:
+            self.assertTrue(launcher.session_is_live("http://127.0.0.1:8766/#fresh"))
+            open_url.assert_called_once()
+        self.assertFalse(launcher.session_is_live("http://127.0.0.1:8767/#stale"))
+        self.assertFalse(launcher.session_is_live("http://localhost:8766/#foreign"))
+        self.assertFalse(launcher.session_is_live("http://127.0.0.1:8766/"))
 
     def test_profile_session_seals_plaintext(self):
         with tempfile.TemporaryDirectory() as temp:
