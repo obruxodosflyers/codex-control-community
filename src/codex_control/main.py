@@ -79,6 +79,7 @@ def init_db():
         CREATE INDEX IF NOT EXISTS sample_profile_stamp ON samples(profile_id,stamp);
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY AUTOINCREMENT, stamp REAL NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS archived_accounts(id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', plan TEXT NOT NULL DEFAULT '', workspace TEXT NOT NULL DEFAULT '', deleted REAL NOT NULL, last REAL, summary TEXT NOT NULL DEFAULT '{}');
         """)
         if "scope" not in [r[1] for r in c.execute("PRAGMA table_info(profiles)")]:
             c.execute("ALTER TABLE profiles ADD COLUMN scope TEXT NOT NULL DEFAULT 'personal'")
@@ -592,7 +593,12 @@ def snapshot():
     active_id=setting("active_profile")
     threshold=int(setting("threshold","5"))
     result.sort(key=lambda p:account_sort_key(p,active_id,threshold),reverse=True)
-    return {"accounts":result,"cli":bool(CLI),"interval":INTERVAL,"now":time.time(),
+    archived=[]
+    for item in rows("SELECT * FROM archived_accounts ORDER BY deleted DESC"):
+        try:item.update(json.loads(item.pop("summary") or "{}"))
+        except (ValueError,TypeError):pass
+        archived.append(item)
+    return {"accounts":result,"archived":archived,"cli":bool(CLI),"interval":INTERVAL,"now":time.time(),
             "settings":{"active_profile":active_id,
                         "auto_switch":setting("auto_switch","false")=="true",
                         "auto_resume":setting("auto_resume","true")=="true",
@@ -844,6 +850,7 @@ class Handler(BaseHTTPRequestHandler):
                     deadline=time.time()+3
                     while pid in BUSY and time.time()<deadline:
                         time.sleep(.1)
+                    account=next((a for a in snapshot()["accounts"] if a["id"]==pid),None)
                     with LOCK:
                         if pid in BUSY: raise ValueError("Aguarde a operação atual.")
                         if setting("active_profile")==pid:
@@ -855,6 +862,10 @@ class Handler(BaseHTTPRequestHandler):
                         if profile_dir.exists(): profile_dir.replace(tomb)
                         try:
                             with sqlite3.connect(DB,timeout=10) as c:
+                                if account:
+                                    summary=json.dumps({"impact":account.get("impact"),"confirmed":account.get("confirmed"),"effective":account.get("effective"),"weekly":account.get("weekly")},ensure_ascii=False)
+                                    data=account.get("data") or {}
+                                    c.execute("INSERT OR REPLACE INTO archived_accounts(id,name,email,plan,workspace,deleted,last,summary) VALUES(?,?,?,?,?,?,?,?)",(pid,account.get("display_name") or account.get("name") or "Conta",data.get("email") or account.get("identity_email") or "",data.get("plan") or account.get("identity_plan") or "",data.get("workspace") or account.get("identity_workspace") or "",time.time(),account.get("last"),summary))
                                 c.execute("DELETE FROM samples WHERE profile_id=?",(pid,))
                                 c.execute("DELETE FROM profiles WHERE id=?",(pid,))
                         except Exception:
