@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/font.css">
   <link rel="stylesheet" href="/premium.css">
   <link rel="stylesheet" href="/impact.css?v=20261220-1">
-  <link rel="stylesheet" href="/premium-fixes.css?v=20261220-analytics3">
+  <link rel="stylesheet" href="/premium-fixes.css?v=20261220-history4">
   <link rel="stylesheet" href="/spotlight.css?v=20261220-analytics3">
   <link rel="stylesheet" href="/premium-motion.css?v=20261220-8">
 </head>
@@ -69,8 +69,9 @@
         <article class="panel methodology"><div class="panel-head"><div class="setting-icon"><svg><use href="#i-droplet"/></svg></div><div><h3>Como calculamos</h3><p>Metodologia Soif 2026.08 adaptada aos totais agregados do Codex: cenário de modelo frontier, composição presumida de 80% entrada e 20% saída/raciocínio, incluindo PUE, água operacional e ciclo de vida. A faixa baixa–central–alta expressa a incerteza.</p></div></div><a class="text-button" href="https://github.com/Unchained-Labs/soif" target="_blank" rel="noreferrer">Ver metodologia no GitHub <svg><use href="#i-chevron"/></svg></a></article>
       </section>
       <section class="view" data-page="history">
-        <div class="section-head"><div><p class="eyebrow">Registro local</p><h2>Histórico de atividade</h2><p>Trocas, configurações e leituras preservadas no banco local.</p></div></div>
-        <div class="history-layout"><div class="panel"><div class="panel-head"><h3>Atividade do sistema</h3></div><div id="activity" class="timeline"></div></div><div class="panel"><div class="panel-head"><h3>Amostras recentes</h3></div><div id="sample-history" class="sample-list"></div></div></div>
+        <div class="section-head"><div><p class="eyebrow">Registro local</p><h2>Histórico relevante</h2><p>Somente eventos importantes e mudanças reais nas cotas.</p></div></div>
+        <div id="history-summary" class="metrics history-summary"></div>
+        <div class="history-layout"><div class="panel"><div class="panel-head"><div><h3>Eventos importantes</h3><p>Trocas de conta, autenticação e resultado das retomadas.</p></div></div><div id="activity" class="timeline"></div></div><div class="panel"><div class="panel-head"><div><h3>Mudanças de saldo</h3><p>Leituras repetidas sem alteração foram removidas.</p></div></div><div id="sample-history" class="sample-list"></div></div></div>
       </section>
       <section class="view" data-page="settings">
         <div class="section-head"><div><p class="eyebrow">Preferências</p><h2>Configurações</h2><p>Automação, aparência e densidade do painel.</p></div></div>
@@ -84,7 +85,7 @@
     <footer><span>Dados do Codex CLI · cofres protegidos pelo Windows · sem telemetria externa</span><span class="creator">Desenvolvido por <a href="https://github.com/obruxodosflyers" target="_blank" rel="noreferrer">Bruxo Dev</a></span></footer>
   </div>
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
-  <script src="/premium.js?v=20261220-analytics3"></script>
+  <script src="/premium.js?v=20261220-history4"></script>
   <script src="/premium-motion.js?v=20261220-analytics3"></script>
 </body>
 </html>
