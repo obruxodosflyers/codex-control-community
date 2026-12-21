@@ -1,13 +1,21 @@
 import ctypes
 import hashlib
 import os
+import socket
 import subprocess
 import sys
 import time
-import webbrowser
 from pathlib import Path
 
 APP = "CodexControl"
+
+
+def server_alive():
+    try:
+        with socket.create_connection(("127.0.0.1", 8766), timeout=0.35):
+            return True
+    except OSError:
+        return False
 
 
 def data_dir():
@@ -36,20 +44,12 @@ def event(action, listen=False):
 
 
 def listen(url, server, stop):
-    if os.name != "nt":
-        return
-    kernel = ctypes.windll.kernel32
-    show, quit_event = event("open", True), event("stop", True)
-    try:
-        while not stop.wait(0.25):
-            if kernel.WaitForSingleObject(show, 0) == 0:
-                webbrowser.open(url)
-            if kernel.WaitForSingleObject(quit_event, 0) == 0:
-                server.shutdown()
-                break
-    finally:
-        kernel.CloseHandle(show)
-        kernel.CloseHandle(quit_event)
+    stop_file = data_dir() / "stop.request"
+    while not stop.wait(0.25):
+        if stop_file.exists():
+            stop_file.unlink(missing_ok=True)
+            server.shutdown()
+            break
 
 
 def command(action):
@@ -77,7 +77,8 @@ def main(action="open"):
             winreg.SetValueEx(key, APP, 0, winreg.REG_SZ, subprocess.list2cmdline(command("open")))
             print("Início automático ativado.")
             return
-    if event("open"):
+    if server_alive():
+        event("open")
         return
     folder = data_dir()
     folder.mkdir(parents=True, exist_ok=True)
@@ -85,7 +86,8 @@ def main(action="open"):
     process = subprocess.Popen(command("serve"), stdout=log, stderr=log, stdin=subprocess.DEVNULL,
                                creationflags=subprocess.CREATE_NO_WINDOW)
     for _ in range(100):
-        if event("open"):
+        if server_alive():
+            event("open")
             return
         if process.poll() is not None:
             break

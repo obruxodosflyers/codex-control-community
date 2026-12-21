@@ -124,11 +124,12 @@ class ProfileAuthSession:
         return self
 
     def __exit__(self, *_):
-        plain, vault = _checked(self.home, "auth.json"), _checked(self.home, "auth.dpapi")
+        plain = _checked(self.home, "auth.json")
         if plain.exists():
             seal_profile(self.home)
-        elif self.materialized:
-            vault.unlink(missing_ok=True)
+        # Some Codex builds consume/remove the temporary auth.json after
+        # loading it. The encrypted vault is the durable copy and must never
+        # be removed merely because the temporary file disappeared.
 
 
 def profile_auth(home: Path) -> bytes:
@@ -154,6 +155,21 @@ def shared_codex_home() -> Path:
     return Path(os.environ.get("USERPROFILE", str(Path.home()))) / ".codex"
 
 
+def shared_account_id() -> str | None:
+    path = shared_codex_home() / "auth.json"
+    try:
+        return _auth_account_id(path.read_bytes())
+    except OSError:
+        return None
+
+
+def profile_account_id(home: Path) -> str | None:
+    try:
+        return _auth_account_id(profile_auth(home))
+    except (OSError, ValueError):
+        return None
+
+
 def _process_paths() -> list[tuple[int, str]]:
     script = "Get-Process ChatGPT,Codex -ErrorAction SilentlyContinue | ForEach-Object { try { \"$($_.Id)|$($_.Path)\" } catch {} }"
     result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], check=False, capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=10)
@@ -171,7 +187,7 @@ def desktop_running() -> bool:
 
 def stop_desktop(timeout: float = 25.0) -> None:
     deadline = time.monotonic() + timeout
-    force_at = time.monotonic() + 4.0
+    force_at = time.monotonic() + 1.0
     while True:
         found = _process_paths()
         if not found:
@@ -181,7 +197,9 @@ def stop_desktop(timeout: float = 25.0) -> None:
             command = ["taskkill.exe"]
             if force:
                 command.append("/F")
-            command.extend(["/PID", str(pid), "/T"])
+            # Never use /T here: the monitor may have been launched from the
+            # Codex Desktop process tree and would terminate itself mid-switch.
+            command.extend(["/PID", str(pid)])
             subprocess.run(command, check=False, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if time.monotonic() >= deadline:
             raise RuntimeError("O Codex Desktop não encerrou; a troca foi cancelada.")

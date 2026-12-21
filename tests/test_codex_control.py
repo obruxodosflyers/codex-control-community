@@ -28,6 +28,16 @@ class SecurityTests(unittest.TestCase):
             self.assertFalse((home / "auth.json").exists())
             self.assertEqual(payload, features.unprotect((home / "auth.dpapi").read_bytes()))
 
+    def test_profile_session_keeps_vault_if_runtime_consumes_plaintext(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            payload = b'{"tokens":{"account_id":"workspace-a"}}'
+            (home / "auth.json").write_bytes(payload)
+            features.seal_profile(home)
+            with features.ProfileAuthSession(home):
+                (home / "auth.json").unlink()
+            self.assertEqual(payload, features.unprotect((home / "auth.dpapi").read_bytes()))
+
     def test_switch_and_rollback_material(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

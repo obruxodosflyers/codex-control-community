@@ -33,13 +33,13 @@ DATA = Path(os.environ.get("CODEX_CONTROL_DATA") or (Path(os.environ.get("LOCALA
 DB = DATA / "monitor.sqlite3"
 TOKEN = secrets.token_urlsafe(32)
 INTERVAL = 10
-MAX_WAIT = 40
+MAX_WAIT = 15
 PORT = int(os.environ.get("CODEX_CONTROL_PORT", "8766"))
 LOCK = threading.RLock()
 BUSY = set()
 PENDING = {}
 RUNTIME = {}
-WORK = queue.Queue()
+WORK = queue.PriorityQueue()
 LOGIN_WORK = queue.Queue()
 STOP = threading.Event()
 PROCESSES = set()
@@ -48,6 +48,7 @@ ALLOWED = {"initialize", "account/read", "account/rateLimits/read", "account/usa
            "thread/list", "thread/read", "thread/turns/list"}
 CLI = None
 RECOVERY = DATA / "switch.recovery.dpapi"
+SESSION_URL = DATA / "session.url"
 CONTINUATIONS = {}
 USAGE_CACHE = {}
 LOCAL_ACCOUNT_KEYS = {}
@@ -372,8 +373,9 @@ def collect(pid, rpc):
     workspace_values={str(v) for v in (limits.get("accountId"),routing.get("chatgptAccountId")) if isinstance(v,str) and v and len(v)<=320 and not any(ch.isspace() for ch in v)}
     if len(workspace_values)>1:raise RuntimeError("A conta e o workspace retornaram identificadores conflitantes.")
     workspace=next(iter(workspace_values),"")
-    expected_workspace=get_profile(pid).get("identity_workspace") or ""
-    if expected_workspace and workspace and expected_workspace!=workspace:raise RuntimeError("O workspace ativo não corresponde ao perfil salvo.")
+    # Workspace routing can legitimately change for the same authenticated
+    # email (Team/Business migrations). The verified email remains the stable
+    # profile identity and the current routing is stored with the new sample.
     data = {"email":str(a.get("email") or "")[:200],"plan":str(a.get("planType") or "Não informado")[:80],
             "workspace":workspace,"buckets":normalize(limits),"has_map":bool(limits.get("rateLimitsByLimitId")),
             "usage":account_usage(pid,rpc)}
@@ -392,19 +394,26 @@ def collect(pid, rpc):
 def schedule(pid, action):
     get_profile(pid)
     with LOCK:
-        if pid in BUSY: return False
+        if pid in BUSY:
+            current=RUNTIME.get(pid,{})
+            if action not in ("switch","auto_switch") or current.get("action")!="refresh":return False
         if action in ("login","reauth") and any(v.get("action") in ("login","reauth") for v in RUNTIME.values() if v.get("busy")):
             raise ValueError("Finalize o login em andamento antes de conectar outra conta.")
         BUSY.add(pid)
         previous=RUNTIME.get(pid,{})
         RUNTIME[pid]={"started":time.time(),"previous":previous.get("status"),"failures":previous.get("failures",0),"busy":True,"action":action,"status":"Verificando sessão" if action in ("login","reauth") else "Atualizando"}
-        (LOGIN_WORK if action in ("login","reauth") else WORK).put((pid,action))
+        if action in ("login","reauth"):
+            LOGIN_WORK.put((pid,action))
+        else:
+            WORK.put((0 if action in ("switch","auto_switch") else 10,time.monotonic_ns(),pid,action))
     return True
 
 def worker(work_queue=None):
     work_queue = WORK if work_queue is None else work_queue
     while not STOP.is_set():
-        try: pid, action = work_queue.get(timeout=1)
+        try:
+            item=work_queue.get(timeout=1)
+            _,_,pid,action=item if work_queue is WORK else (0,0,*item)
         except queue.Empty: continue
         result={"busy":False,"status":"Erro"}
         try:
@@ -434,6 +443,7 @@ def worker(work_queue=None):
                     data=collect(pid,rpc)
                     result={"busy":False,"status":("Atualizada" if data else "Faça login")}
         except Exception as e:
+            print(f"REFRESH {pid[:8]} {action}: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
             msg = str(e) if isinstance(e,(RuntimeError,TimeoutError)) else "Não foi possível consultar. Verifique a conexão e o Codex CLI."
             with LOCK:
                 failures=int(RUNTIME.get(pid,{}).get("failures",0))+1
@@ -680,12 +690,12 @@ def automation_loop():
             current=next((a for a in accounts if a["id"]==active),None)
             threshold=int(setting("threshold","5"))
             if not current or not current.get("confirmed") or current.get("effective") is None or current["effective"]>threshold:continue
-            target=next((a for a in accounts if a["id"]!=active and a.get("confirmed") and isinstance(a.get("effective"),(int,float)) and a["effective"]>threshold),None)
+            target=next((a for a in accounts if a["id"]!=active and (home(a["id"])/"auth.dpapi").is_file() and a.get("confirmed") and isinstance(a.get("effective"),(int,float)) and a["effective"]>threshold),None)
             if not target:continue
             with LOCK:
-                if BUSY:continue
-                BUSY.add(target["id"]);RUNTIME[target["id"]]={"started":time.time(),"busy":True,"action":"switch","status":"Trocando conta"}
-            WORK.put((target["id"],"auto_switch"))
+                blocking=any(v.get("busy") and v.get("action") in ("login","reauth","switch","auto_switch") for v in RUNTIME.values())
+                if blocking:continue
+            schedule(target["id"],"auto_switch")
         except Exception:
             pass
 
@@ -814,10 +824,21 @@ class Handler(BaseHTTPRequestHandler):
 
 def cleanup():
     STOP.set()
+    SESSION_URL.unlink(missing_ok=True)
     with LOCK:
         for p in list(PROCESSES):
             try: p.terminate()
             except Exception: pass
+
+def reconcile_active_profile():
+    current=features.shared_account_id()
+    if not current:return
+    for profile in profiles():
+        if features.profile_account_id(home(profile["id"]))==current:
+            if setting("active_profile")!=profile["id"]:
+                set_setting("active_profile",profile["id"])
+                activity("active_sync",f"Conta ativa sincronizada: {display_name(profile,None)}")
+            return
 
 def main():
     global CLI
@@ -830,6 +851,7 @@ def main():
     for profile in profiles():
         try:features.seal_profile(home(profile["id"]))
         except Exception as exc:activity("security",f"Proteção pendente em {profile['id'][:8]}: {exc}")
+    reconcile_active_profile()
     server=ThreadingHTTPServer(("127.0.0.1",PORT),Handler)
     atexit.register(cleanup)
     # A single refresh worker avoids concurrent App Servers competing for the
@@ -839,6 +861,7 @@ def main():
     threading.Thread(target=poller,daemon=True).start()
     threading.Thread(target=automation_loop,daemon=True).start()
     url=f"http://127.0.0.1:{PORT}/#{TOKEN}"
+    SESSION_URL.write_text(url,encoding="utf8")
     if os.name=="nt":
         try:
             from . import launcher as local_launcher
