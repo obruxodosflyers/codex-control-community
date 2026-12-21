@@ -5,14 +5,21 @@ import socket
 import subprocess
 import sys
 import time
+import webbrowser
 from pathlib import Path
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
 APP = "CodexControl"
 
 
+def port():
+    return int(os.environ.get("CODEX_CONTROL_PORT", "8766"))
+
+
 def server_alive():
     try:
-        with socket.create_connection(("127.0.0.1", 8766), timeout=0.35):
+        with socket.create_connection(("127.0.0.1", port()), timeout=0.35):
             return True
     except OSError:
         return False
@@ -20,6 +27,37 @@ def server_alive():
 
 def data_dir():
     return Path(os.environ.get("CODEX_CONTROL_DATA") or (Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CodexControl"))
+
+
+def current_session_url():
+    try:
+        return (data_dir() / "session.url").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def session_is_live(url):
+    try:
+        parsed = urlparse(url)
+        if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1"
+                or parsed.port != port() or parsed.path not in ("", "/") or not parsed.fragment):
+            return False
+        request = Request(
+            f"http://127.0.0.1:{port()}/api/state",
+            headers={"X-Control-Key": parsed.fragment},
+        )
+        with urlopen(request, timeout=0.75) as response:
+            return response.status == 200
+    except (OSError, ValueError):
+        return False
+
+
+def open_panel():
+    url = current_session_url()
+    if not session_is_live(url):
+        return False
+    webbrowser.open(url)
+    return True
 
 
 def event(action, listen=False):
@@ -78,7 +116,8 @@ def main(action="open"):
             print("Início automático ativado.")
             return
     if server_alive():
-        event("open")
+        if not open_panel():
+            raise SystemExit("A porta do Codex Control está ocupada por outra instância ou sessão inválida. Encerre a instância antiga e tente novamente.")
         return
     folder = data_dir()
     folder.mkdir(parents=True, exist_ok=True)
@@ -87,8 +126,11 @@ def main(action="open"):
                                creationflags=subprocess.CREATE_NO_WINDOW)
     for _ in range(100):
         if server_alive():
-            event("open")
-            return
+            for _ in range(20):
+                if open_panel():
+                    return
+                time.sleep(0.1)
+            raise SystemExit("O painel iniciou, mas não publicou uma sessão válida.")
         if process.poll() is not None:
             break
         time.sleep(0.15)
