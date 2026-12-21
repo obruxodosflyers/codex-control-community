@@ -13,3 +13,5 @@
 - Automatic task continuation through the authorized `codex exec resume` command.
 - Account ordering considers both quota windows and the configured reserve.
 - Healthy quota balances use the dashboard cyan; history rows no longer overlap.
+- Environmental impact page with official aggregate token totals per account.
+- Transparent low/central/high energy and water estimates adapted from Soif 2026.08.

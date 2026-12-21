@@ -19,8 +19,10 @@ from urllib.parse import urlparse
 
 try:
     from . import control_features as features
+    from .impact import estimate_impact, sanitize_usage
 except ImportError:  # Compatibilidade com a instalação portátil antiga.
     import control_features as features
+    from impact import estimate_impact, sanitize_usage
 
 BASE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("CODEX_CONTROL_DATA") or (Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CodexControl"))
@@ -37,12 +39,13 @@ WORK = queue.Queue()
 LOGIN_WORK = queue.Queue()
 STOP = threading.Event()
 PROCESSES = set()
-ALLOWED = {"initialize", "account/read", "account/rateLimits/read",
+ALLOWED = {"initialize", "account/read", "account/rateLimits/read", "account/usage/read",
            "account/login/start", "account/login/cancel", "account/logout",
            "thread/list", "thread/read", "thread/turns/list"}
 CLI = None
 RECOVERY = DATA / "switch.recovery.dpapi"
 CONTINUATIONS = {}
+USAGE_CACHE = {}
 CONTINUE_PROMPT = ("Continue o trabalho anteriormente solicitado a partir do estado atual. "
                    "Preserve objetivo, instruções, permissões e orçamento existentes. "
                    "Não repita trabalho concluído. Se já terminou ou precisar do usuário, informe e pare.")
@@ -323,6 +326,18 @@ def scope_from_plan(plan):
         return "personal"
     return "pending"
 
+def account_usage(pid, rpc):
+    now=time.time()
+    cached=USAGE_CACHE.get(pid)
+    if cached and now-cached[0] < 60:
+        return cached[1]
+    try:
+        usage=sanitize_usage(rpc.call("account/usage/read"))
+        if usage is not None:USAGE_CACHE[pid]=(now,usage)
+        return usage
+    except Exception:
+        return cached[1] if cached else None
+
 def collect(pid, rpc):
     account_result=rpc.call("account/read",{"refreshToken":False})
     a = account_result.get("account")
@@ -342,7 +357,8 @@ def collect(pid, rpc):
     expected_workspace=get_profile(pid).get("identity_workspace") or ""
     if expected_workspace and workspace and expected_workspace!=workspace:raise RuntimeError("O workspace ativo não corresponde ao perfil salvo.")
     data = {"email":str(a.get("email") or "")[:200],"plan":str(a.get("planType") or "Não informado")[:80],
-            "workspace":workspace,"buckets":normalize(limits),"has_map":bool(limits.get("rateLimitsByLimitId"))}
+            "workspace":workspace,"buckets":normalize(limits),"has_map":bool(limits.get("rateLimitsByLimitId")),
+            "usage":account_usage(pid,rpc)}
     detected_scope=scope_from_plan(data["plan"])
     stamp = time.time()
     primary=primary_data(data)['buckets']
@@ -496,6 +512,10 @@ def snapshot():
         p['confirmed']=sample_confirmed(p['last'],rt.get('status','Aguardando consulta'),ws)
         p['effective']=min(valid[300],valid[10080]) if 300 in valid and 10080 in valid else (0 if 0 in valid.values() else None)
         p['weekly']=valid.get(10080,-1)
+        usage=(p.get('data') or {}).get('usage') or {}
+        today=(usage.get('daily') or [])[-1].get('tokens') if usage.get('daily') else None
+        p['impact']={"today":estimate_impact(today),"lifetime":estimate_impact(usage.get('lifetime_tokens')),
+                     "today_tokens":today,"lifetime_tokens":usage.get('lifetime_tokens')} if usage else None
         result.append(p)
     active_id=setting("active_profile")
     threshold=int(setting("threshold","5"))
@@ -674,6 +694,7 @@ class Handler(BaseHTTPRequestHandler):
         files={"/":("index.html","text/html"),"/app.js":("app.js","text/javascript"),
                "/premium.js":("premium.js","text/javascript"),"/style.css":("style.css","text/css"),
                "/premium.css":("premium.css","text/css"),"/premium-fixes.css":("premium-fixes.css","text/css"),
+               "/impact.css":("impact.css","text/css"),
                "/font.css":("font.css","text/css"),"/spotlight.css":("spotlight.css","text/css"),
                "/premium-motion.css":("premium-motion.css","text/css"),"/premium-motion.js":("premium-motion.js","text/javascript"),
                "/inter-latin.woff2":("inter-latin.woff2","font/woff2"),

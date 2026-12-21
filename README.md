@@ -14,6 +14,8 @@ Beta local em preparação. Não publique builds antes de concluir `RELEASE_CHEC
 
 ## Recursos atuais
 
+- Impacto ambiental por conta: tokens agregados oficiais e estimativas transparentes de energia e água.
+
 - Detecção automática de Plus e Workspace pelo plano oficial retornado pelo Codex.
 - Cotas de 5 horas e semanal, histórico real e renovação.
 - Perfis protegidos por DPAPI no Windows.

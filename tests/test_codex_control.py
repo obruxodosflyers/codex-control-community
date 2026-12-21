@@ -111,6 +111,17 @@ class DataTests(unittest.TestCase):
         self.assertNotIn("--dangerously-bypass-approvals-and-sandbox", command)
         self.assertIn("Continue o trabalho", command[-1])
 
+    def test_usage_sanitizer_keeps_only_aggregates(self):
+        usage = main.sanitize_usage({"summary":{"lifetimeTokens":1234,"secret":"x"},"dailyTokenUsage":[{"startDate":"2026-12-20","tokens":50,"other":"x"}]})
+        self.assertEqual(usage,{"lifetime_tokens":1234,"daily":[{"date":"2026-12-20","tokens":50}]})
+
+    def test_impact_estimate_is_monotonic_and_handles_missing(self):
+        self.assertIsNone(main.estimate_impact(None))
+        estimate=main.estimate_impact(1000)
+        self.assertEqual(len(estimate["energy_wh"]),3)
+        self.assertEqual(estimate["energy_wh"],sorted(estimate["energy_wh"]))
+        self.assertEqual(estimate["water_ml"],sorted(estimate["water_ml"]))
+
 
 if __name__ == "__main__":
     unittest.main()
