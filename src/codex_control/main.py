@@ -45,6 +45,7 @@ STOP = threading.Event()
 PROCESSES = set()
 ALLOWED = {"initialize", "account/read", "account/rateLimits/read", "account/usage/read",
            "account/login/start", "account/login/cancel", "account/logout",
+           "accountSession/list", "accountSession/switch",
            "thread/list", "thread/read", "thread/turns/list"}
 CLI = None
 RECOVERY = DATA / "switch.recovery.dpapi"
@@ -52,6 +53,7 @@ SESSION_URL = DATA / "session.url"
 CONTINUATIONS = {}
 USAGE_CACHE = {}
 LOCAL_ACCOUNT_KEYS = {}
+CONTEXT_TARGETS = {}
 CONTINUE_PROMPT = ("Continue o trabalho anteriormente solicitado a partir do estado atual. "
                    "Preserve objetivo, instruções, permissões e orçamento existentes. "
                    "Não repita trabalho concluído. Se já terminou ou precisar do usuário, informe e pare.")
@@ -176,7 +178,7 @@ class RPC:
         try:
             self.call("initialize", {
                 "clientInfo":{"name":"codex_control_local","title":"Codex Control","version":"0.3.1"},
-                "capabilities":{"experimentalApi":False},
+                "capabilities":{"experimentalApi":True},
             })
             self.send({"method":"initialized"})
             return self
@@ -344,6 +346,34 @@ def account_usage(pid, rpc):
     except Exception:
         return cached[1] if cached else None
 
+def account_contexts(rpc):
+    try:
+        result=rpc.call("accountSession/list",{"refreshWorkspaceMetadata":True})
+        sessions=result.get("sessions") or result.get("accountSessions") or []
+        active_id=result.get("activeSessionId")
+        session=next((s for s in sessions if s.get("sessionId")==active_id or s.get("isActive")),None)
+        if not isinstance(session,dict):return []
+        selected=session.get("selectedWorkspaceAccountId")
+        contexts=[]
+        for workspace in session.get("workspaces") or []:
+            account_id=workspace.get("accountId")
+            kind=workspace.get("kind")
+            if not isinstance(account_id,str) or kind not in ("personal","workspace"):continue
+            contexts.append({"account_id":account_id,"kind":kind,"name":str(workspace.get("name") or "")[:80],"selected":account_id==selected})
+        return contexts
+    except Exception:
+        return []
+
+def switch_context(rpc,account_id):
+    result=rpc.call("accountSession/list",{"refreshWorkspaceMetadata":True})
+    sessions=result.get("sessions") or result.get("accountSessions") or []
+    active_id=result.get("activeSessionId")
+    session=next((s for s in sessions if s.get("sessionId")==active_id or s.get("isActive")),None)
+    if not isinstance(session,dict):raise RuntimeError("O Codex não informou a sessão ativa.")  # noqa: TRY004
+    allowed={w.get("accountId") for w in session.get("workspaces") or []}
+    if account_id not in allowed:raise RuntimeError("Este contexto não está disponível para a conta.")
+    rpc.call("accountSession/switch",{"sessionId":session.get("sessionId"),"accountId":account_id,"allowBrowserLogin":False})
+
 def local_tokens(pid):
     try:
         key=LOCAL_ACCOUNT_KEYS.get(pid)
@@ -378,7 +408,7 @@ def collect(pid, rpc):
     # profile identity and the current routing is stored with the new sample.
     data = {"email":str(a.get("email") or "")[:200],"plan":str(a.get("planType") or "Não informado")[:80],
             "workspace":workspace,"buckets":normalize(limits),"has_map":bool(limits.get("rateLimitsByLimitId")),
-            "usage":account_usage(pid,rpc)}
+            "usage":account_usage(pid,rpc),"contexts":account_contexts(rpc)}
     detected_scope=scope_from_plan(data["plan"])
     stamp = time.time()
     primary=primary_data(data)['buckets']
@@ -438,6 +468,12 @@ def worker(work_queue=None):
                         except LoginCancelled:
                             pass
                         data=collect(pid,rpc)
+                    result={"busy":False,"status":("Atualizada" if data else "Faça login")}
+                elif action=="context":
+                    with LOCK:target=CONTEXT_TARGETS.pop(pid,None)
+                    if not target:raise RuntimeError("Escolha um contexto válido.")
+                    switch_context(rpc,target)
+                    data=collect(pid,rpc)
                     result={"busy":False,"status":("Atualizada" if data else "Faça login")}
                 else:
                     data=collect(pid,rpc)
@@ -796,6 +832,11 @@ class Handler(BaseHTTPRequestHandler):
                     write("UPDATE profiles SET name=?, name_mode='manual' WHERE id=?",(name,pid))
                 elif action=="/api/auto_name":
                     write("UPDATE profiles SET name_mode='auto' WHERE id=?",(pid,))
+                elif action=="/api/context":
+                    account_id=str(obj.get("account_id","")).strip()
+                    if not account_id or len(account_id)>320 or any(ch.isspace() for ch in account_id):raise ValueError("Contexto inválido.")
+                    with LOCK:CONTEXT_TARGETS[pid]=account_id
+                    schedule(pid,"context")
                 elif action=="/api/remove":
                     with LOCK:
                         if pid in BUSY and pid in PENDING:
