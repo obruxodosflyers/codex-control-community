@@ -798,12 +798,19 @@ class Handler(BaseHTTPRequestHandler):
                     write("UPDATE profiles SET name_mode='auto' WHERE id=?",(pid,))
                 elif action=="/api/remove":
                     with LOCK:
+                        if pid in BUSY and pid in PENDING:
+                            PENDING[pid]["cancel"]=True
+                    deadline=time.time()+3
+                    while pid in BUSY and time.time()<deadline:
+                        time.sleep(.1)
+                    with LOCK:
                         if pid in BUSY: raise ValueError("Aguarde a operação atual.")
                         if setting("active_profile")==pid:
                             raise ValueError("Ative outra conta no Codex antes de excluir esta.")
                         profile_dir=DATA / "perfis" / str(uuid.UUID(pid))
                         tomb=DATA / "perfis" / (str(uuid.UUID(pid))+".deleting")
-                        if tomb.exists(): shutil.rmtree(tomb)
+                        if tomb.exists():
+                            tomb=DATA / "perfis" / (str(uuid.UUID(pid))+f".{time.time_ns()}.deleting")
                         if profile_dir.exists(): profile_dir.replace(tomb)
                         try:
                             with sqlite3.connect(DB,timeout=10) as c:
@@ -814,7 +821,7 @@ class Handler(BaseHTTPRequestHandler):
                             raise
                         RUNTIME.pop(pid,None)
                         PENDING.pop(pid,None)
-                    if tomb.exists(): shutil.rmtree(tomb)
+                    if tomb.exists(): shutil.rmtree(tomb,ignore_errors=True)
                     activity("remove","Conta e cofre local excluídos")
                 elif action=="/api/switch": schedule(pid,"switch")
                 else: raise ValueError("Operação desconhecida.")
